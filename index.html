@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light}[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<title>ركن اللعب</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect x='1.5' y='1.5' width='31' height='31' rx='9' fill='%2313203A' stroke='%23FF8A4C' stroke-width='3'/%3E%3Ccircle cx='17' cy='9.5' r='3' fill='%23FF8A4C'/%3E%3Ccircle cx='17' cy='24.5' r='3' fill='%23FF8A4C'/%3E%3Ccircle cx='9.5' cy='17' r='3' fill='%23FF8A4C'/%3E%3Ccircle cx='24.5' cy='17' r='3' fill='%23FF8A4C'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800&family=Tajawal:wght@400;500;700&display=swap">
+<style>
+/* Layout: narrow column. Home is a searchable grid of game tiles; a tile opens a single game stage with more tiles below it. */
+:root{
+  --bg:#EDF1F5; --surface:#FFFFFF; --ink:#13203A; --muted:#55627A; --line:#D3DCE8;
+  --accent:#C2410C; --accent-ink:#FFFFFF; --teal:#0B8F80; --on-teal:#FFFFFF;
+  --board:#DCE5EF; --snake:#0B8F80; --food:#C2410C; --focus:#1D4ED8;
+  --font-display:'Cairo',system-ui,'Segoe UI',Tahoma,sans-serif;
+  --font-body:'Tajawal',system-ui,'Segoe UI',Tahoma,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1626; --surface:#17233A; --ink:#E7EDF7; --muted:#9FB0C9; --line:#2A3B5C;
+    --accent:#FF8A4C; --accent-ink:#1A0F08; --teal:#35C4B2; --on-teal:#06201C;
+    --board:#0B1220; --snake:#35C4B2; --food:#FF8A4C; --focus:#7AA2FF; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1626; --surface:#17233A; --ink:#E7EDF7; --muted:#9FB0C9; --line:#2A3B5C;
+  --accent:#FF8A4C; --accent-ink:#1A0F08; --teal:#35C4B2; --on-teal:#06201C;
+  --board:#0B1220; --snake:#35C4B2; --food:#FF8A4C; --focus:#7AA2FF; color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--ink); font-family:var(--font-body); font-size:16px; line-height:1.7;
+  padding-block:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+}
+h1,h2,h3{font-family:var(--font-display); line-height:1.3; text-wrap:balance; margin:0}
+p{margin:0}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus); outline-offset:2px}
+.wrap{max-width:960px; margin-inline:auto}
+.sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+
+.top{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-block:18px; border-bottom:1px solid var(--line)}
+.brand{display:flex; align-items:center; gap:10px; text-decoration:none; font-family:var(--font-display); font-weight:800; font-size:1.35rem}
+.brand svg{width:34px; height:34px; color:var(--accent)}
+.top nav{display:flex; gap:18px}
+.top nav a{color:var(--muted); text-decoration:none; font-weight:500}
+.top nav a:hover{color:var(--ink)}
+
+.hero{padding-block:30px 6px}
+.hero h1{font-weight:800; font-size:clamp(1.7rem,5.2vw,2.6rem)}
+.hero p{color:var(--muted); margin-top:8px; max-width:52ch}
+.banner{margin-top:18px; border-radius:18px; overflow:hidden; border:1px solid var(--line)}
+.banner svg{display:block; width:100%; height:auto}
+.t-dot{fill:var(--line)} .t-ot{fill:var(--on-teal)}
+
+.search{margin-top:20px}
+.search input{width:100%; min-width:0; font:inherit; padding:10px 16px; min-height:48px; border-radius:12px; border:1px solid var(--line); background:var(--surface); color:var(--ink)}
+.search input::placeholder{color:var(--muted)}
+.chips{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px}
+.fchip{font:inherit; font-weight:500; min-height:40px; padding:4px 16px; border-radius:999px; border:1px solid var(--line); background:var(--surface); color:var(--ink); cursor:pointer}
+.fchip[aria-pressed="true"]{background:var(--ink); color:var(--bg); border-color:var(--ink)}
+.count{color:var(--muted); font-size:.9rem; margin-top:14px}
+
+.tiles{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-top:12px}
+.tile{position:relative; display:flex; flex-direction:column; text-decoration:none; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden; min-width:0}
+.tile:hover{border-color:var(--accent)}
+.tile .th svg{display:block; width:100%; height:auto; aspect-ratio:5/3}
+.tile .tm{padding:10px 12px 12px; display:flex; flex-direction:column}
+.tile strong{font-family:var(--font-display); font-size:1rem}
+.tile .cat{color:var(--muted); font-size:.85rem}
+.tile .nw{position:absolute; top:8px; inset-inline-start:8px; background:var(--accent); color:var(--accent-ink); font-size:.75rem; font-weight:700; padding:0 10px; border-radius:999px}
+.none{grid-column:1/-1; color:var(--muted); padding:20px 0; text-align:center}
+.t-board{fill:var(--board)} .t-snake{stroke:var(--snake)} .t-food{fill:var(--food)}
+.t-line{stroke:var(--line)} .t-x{stroke:var(--accent)} .t-o{stroke:var(--teal)}
+.t-card{fill:var(--surface); stroke:var(--line)} .t-ink{fill:var(--ink)} .t-teal{fill:var(--teal)} .t-w{fill:var(--surface)}
+.t-a1{fill:color-mix(in srgb,var(--accent) 15%,var(--surface))} .t-a2{fill:color-mix(in srgb,var(--accent) 35%,var(--surface))}
+.t-a3{fill:color-mix(in srgb,var(--accent) 70%,var(--surface))} .t-a4{fill:var(--accent)}
+.t-tx{fill:var(--ink)} .t-tw{fill:var(--accent-ink)}
+
+.back{display:inline-flex; align-items:center; gap:6px; margin-top:18px; color:var(--muted); text-decoration:none; font-weight:500; min-height:40px}
+.back:hover{color:var(--ink)}
+.stage{margin-top:8px; background:var(--surface); border:1px solid var(--line); border-radius:18px; padding:20px 18px 22px}
+.stage-head{text-align:center; margin-bottom:14px}
+.stage-head h1{font-weight:800; font-size:1.5rem}
+.stage-head p{color:var(--muted); margin-top:4px}
+.game{max-width:440px; margin-inline:auto}
+.more{margin-top:26px}
+.more h2{font-size:1.2rem; font-weight:800}
+
+.stats{display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:12px; font-variant-numeric:tabular-nums}
+.chip{border:1px solid var(--line); border-radius:999px; padding:2px 14px; font-size:.95rem; background:var(--bg)}
+.chip b{font-family:var(--font-display); margin-inline-start:6px}
+.btn{font:inherit; font-weight:700; min-height:44px; padding:8px 20px; border-radius:10px; border:1px solid transparent; background:var(--accent); color:var(--accent-ink); cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent; color:var(--ink); border-color:var(--line)}
+.btn.ghost.on{background:var(--ink); color:var(--bg); border-color:var(--ink)}
+.actions{display:flex; justify-content:center; gap:10px; margin-top:14px}
+.msg{text-align:center; min-height:1.7em; margin-top:12px; font-weight:700}
+.hint{text-align:center; color:var(--muted); font-size:.9rem; margin-top:12px}
+
+.board-wrap{position:relative; max-width:420px; margin-inline:auto}
+.board-wrap canvas{display:block; width:100%; height:auto; border-radius:12px; background:var(--board); touch-action:none; border:1px solid var(--line)}
+.overlay{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:16px; text-align:center; border-radius:12px; background:color-mix(in srgb, var(--board) 84%, transparent)}
+.overlay p{font-family:var(--font-display); font-weight:700; font-size:1.2rem}
+.dpad{display:none; direction:ltr; grid-template-columns:repeat(3,56px); grid-template-rows:repeat(3,56px); gap:6px; justify-content:center; margin-top:16px}
+.dpad .btn{padding:0; min-height:0; font-size:1.1rem}
+.dpad .u{grid-column:2; grid-row:1} .dpad .l{grid-column:1; grid-row:2} .dpad .r{grid-column:3; grid-row:2} .dpad .d{grid-column:2; grid-row:3}
+@media (pointer:coarse){ .dpad{display:grid} }
+
+.mem{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; max-width:420px; margin-inline:auto}
+.card{aspect-ratio:1; border-radius:12px; border:1px solid var(--line); cursor:pointer; padding:0; color:var(--ink);
+  font-family:var(--font-display); font-weight:800; font-size:clamp(1.6rem,8vw,2.4rem);
+  background:repeating-linear-gradient(135deg, var(--board) 0 8px, var(--surface) 8px 16px)}
+.card.up{background:var(--surface); border-color:var(--accent); border-width:2px}
+.card.done{background:var(--teal); color:var(--on-teal); border-color:var(--teal); cursor:default}
+
+.seg{display:flex; justify-content:center; gap:8px; margin-bottom:14px}
+.xo{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; max-width:330px; margin-inline:auto; direction:ltr}
+.xo button{aspect-ratio:1; border-radius:12px; border:1px solid var(--line); background:var(--board); cursor:pointer; padding:0;
+  font-family:var(--font-display); font-weight:800; font-size:clamp(2.2rem,12vw,3.2rem); line-height:1}
+.xo button:disabled{cursor:default}
+.xo button.x{color:var(--accent)} .xo button.o{color:var(--teal)}
+.xo button.win{background:var(--surface); border-color:var(--ink); border-width:2px}
+
+.m2{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; padding:8px; max-width:360px; margin-inline:auto; background:var(--board); border:1px solid var(--line); border-radius:12px; touch-action:none; direction:ltr}
+.m2 .t{aspect-ratio:1; display:grid; place-items:center; border-radius:8px; font-family:var(--font-display); font-weight:800; font-size:clamp(1.2rem,6vw,1.9rem); color:var(--ink);
+  background:color-mix(in srgb, var(--accent) calc(var(--l,0) * 9%), var(--surface))}
+.m2 .t.sm{font-size:clamp(.95rem,4.6vw,1.4rem)}
+.m2 .t.hi{color:var(--accent-ink)}
+.m2 .t.e{background:color-mix(in srgb, var(--line) 55%, transparent)}
+
+.mines{display:grid; grid-template-columns:repeat(9,1fr); gap:3px; max-width:360px; margin-inline:auto; direction:ltr}
+.mines button{aspect-ratio:1; padding:0; border-radius:6px; border:1px solid var(--muted); background:var(--surface); color:var(--ink); font-family:var(--font-display); font-weight:800; font-size:1.05rem; line-height:1; cursor:pointer}
+.mines button.r{background:var(--board); border-color:var(--line); cursor:default}
+.mines button.f{color:var(--accent)}
+.mines button.bad{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
+.mines .n1{color:var(--teal)} .mines .n2{color:var(--accent)} .mines .n3{color:var(--focus)}
+
+.arena{position:relative; max-width:420px; height:300px; margin-inline:auto; border-radius:12px; background:var(--board); border:1px solid var(--line); overflow:hidden; touch-action:manipulation}
+.tg{position:absolute; width:56px; height:56px; border-radius:50%; border:0; padding:0; cursor:pointer;
+  background:radial-gradient(circle, var(--accent) 0 22%, var(--surface) 23% 48%, var(--accent) 49% 72%, var(--surface) 73%)}
+
+.ad{margin:22px auto 0; max-width:728px; min-height:90px; border:1px dashed var(--line); border-radius:10px; display:grid; place-items:center; color:var(--muted); font-size:.85rem; text-align:center; padding:8px}
+.about{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin-top:26px}
+.about section{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:18px}
+.about h2{font-size:1.15rem; font-weight:800; margin-bottom:6px}
+.about p, .about li{color:var(--muted)}
+.about ul{margin:0; padding-inline-start:20px}
+footer{margin-top:30px; padding-block:20px 28px; border-top:1px solid var(--line); color:var(--muted); font-size:.9rem; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){ *{transition:none!important; animation:none!important} }
+</style>
+
+<div class="app" dir="rtl" lang="ar">
+<div class="wrap">
+
+<header class="top">
+  <a class="brand" href="#home" aria-label="ركن اللعب">
+    <svg viewBox="0 0 34 34" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="31" rx="9" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="17" cy="9.5" r="3" fill="currentColor"/><circle cx="17" cy="24.5" r="3" fill="currentColor"/><circle cx="9.5" cy="17" r="3" fill="currentColor"/><circle cx="24.5" cy="17" r="3" fill="currentColor"/></svg>
+    <span>ركن اللعب</span>
+  </a>
+  <nav aria-label="التنقل">
+    <a href="#home">الألعاب</a>
+    <a href="#about">عن الموقع</a>
+  </nav>
+</header>
+
+<main>
+<section id="view-home">
+  <div class="hero">
+    <h1>ألعاب خفيفة تلعبها فوراً</h1>
+    <p>بلا تحميل وبلا تسجيل. اختر لعبة وابدأ، وتعمل على الهاتف والحاسوب.</p>
+  <div class="banner">
+    <svg viewBox="0 0 720 200" role="img" aria-label="رسم لألعاب الموقع: ثعبان وبلاطات أرقام وبطاقات ذاكرة وطوب وهدف">
+      <rect class="t-board" width="720" height="200"/>
+      <circle class="t-dot" cx="60" cy="36" r="4"/><circle class="t-dot" cx="250" cy="28" r="3"/><circle class="t-dot" cx="400" cy="176" r="4"/><circle class="t-dot" cx="580" cy="190" r="3"/><circle class="t-dot" cx="700" cy="40" r="4"/><circle class="t-dot" cx="150" cy="186" r="3"/>
+      <path class="t-snake" d="M28 152 H120 V98 H196" fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle class="t-ink" cx="196" cy="98" r="10"/>
+      <circle class="t-food" cx="234" cy="98" r="11"/>
+      <rect class="t-a1" x="272" y="44" width="56" height="56" rx="10"/><rect class="t-a2" x="336" y="44" width="56" height="56" rx="10"/>
+      <rect class="t-a3" x="272" y="108" width="56" height="56" rx="10"/><rect class="t-a4" x="336" y="108" width="56" height="56" rx="10"/>
+      <g font-family="Cairo, Tahoma, sans-serif" font-weight="800" font-size="24" text-anchor="middle">
+        <text class="t-tx" x="300" y="80">2</text><text class="t-tx" x="364" y="80">4</text>
+        <text class="t-tw" x="300" y="144">8</text><text class="t-tw" x="364" y="144">16</text>
+      </g>
+      <rect class="t-card" x="428" y="30" width="56" height="72" rx="10" stroke-width="2"/><rect class="t-teal" x="496" y="30" width="56" height="72" rx="10"/>
+      <g font-family="Cairo, Tahoma, sans-serif" font-weight="800" font-size="36" text-anchor="middle">
+        <text class="t-ink" x="456" y="77">أ</text><text class="t-ot" x="524" y="77">ب</text>
+      </g>
+      <rect class="t-food" x="428" y="122" width="22" height="10" rx="3"/><rect class="t-food" x="454" y="122" width="22" height="10" rx="3"/><rect class="t-food" x="480" y="122" width="22" height="10" rx="3"/><rect class="t-food" x="506" y="122" width="22" height="10" rx="3"/><rect class="t-food" x="532" y="122" width="22" height="10" rx="3"/>
+      <rect class="t-teal" x="428" y="136" width="22" height="10" rx="3"/><rect class="t-teal" x="454" y="136" width="22" height="10" rx="3"/><rect class="t-teal" x="480" y="136" width="22" height="10" rx="3"/><rect class="t-teal" x="506" y="136" width="22" height="10" rx="3"/><rect class="t-teal" x="532" y="136" width="22" height="10" rx="3"/>
+      <circle class="t-food" cx="492" cy="168" r="7"/><rect class="t-ink" x="462" y="182" width="60" height="8" rx="4"/>
+      <circle class="t-food" cx="640" cy="100" r="52"/><circle class="t-w" cx="640" cy="100" r="36"/><circle class="t-food" cx="640" cy="100" r="21"/><circle class="t-w" cx="640" cy="100" r="7"/>
+      <path class="t-x" d="M584 24 L604 44 M604 24 L584 44" stroke-width="6" stroke-linecap="round"/>
+      <circle class="t-o" cx="692" cy="172" r="12" fill="none" stroke-width="6"/>
+    </svg>
+  </div>
+  </div>
+  <div class="search">
+    <label class="sr" for="q">ابحث عن لعبة</label>
+    <input id="q" type="search" placeholder="ابحث عن لعبة" autocomplete="off">
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="التصنيفات"></div>
+  <p class="count" id="count" role="status"></p>
+  <div class="tiles" id="tiles"></div>
+  <div class="ad" role="complementary" aria-label="مساحة إعلانية">مساحة إعلانية 728×90</div>
+</section>
+
+<section id="view-game" hidden>
+  <a class="back" href="#home">→ كل الألعاب</a>
+  <div class="stage">
+    <div class="stage-head"><h1 id="gtitle"></h1><p id="gdesc"></p></div>
+    <div class="game" id="stage-body"></div>
+  </div>
+  <div class="ad" role="complementary" aria-label="مساحة إعلانية">مساحة إعلانية 728×90</div>
+  <div class="more"><h2>ألعاب أخرى</h2><div class="tiles" id="more"></div></div>
+</section>
+</main>
+
+<div class="about" id="about">
+  <section>
+    <h2>عن ركن اللعب</h2>
+    <ul>
+      <li>ألعاب متصفح تعمل مباشرة، دون تثبيت أي شيء.</li>
+      <li>مناسبة للهاتف: سحب على الشاشة وأزرار تحكم.</li>
+      <li>تُحفظ أفضل نتائجك على جهازك.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>انشر لعبتك هنا</h2>
+    <p>نخطط لعرض ألعاب HTML5 من مطورين مستقلين. يجب أن تكون اللعبة من صنعك أو منشورة بإذن من صاحبها. سيُفتح باب الإرسال قريباً.</p>
+  </section>
+</div>
+
+<footer>
+  <span>© 2026 ركن اللعب</span>
+  <span>الألعاب المعروضة من تطويرنا.</span>
+</footer>
+
+</div>
+</div>
+
+<script>
+document.documentElement.lang='ar';
+
+const rand = n => Math.floor(Math.random()*n);
+const store = {
+  get(k){ try{ return localStorage.getItem('rl:'+k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem('rl:'+k, String(v)); }catch(e){} }
+};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const inField = e => e.target && e.target.closest && e.target.closest('input,textarea,select');
+
+/* ---------- الثعبان ---------- */
+function mountSnake(el){
+  el.innerHTML = `
+    <div class="stats"><span class="chip">النقاط <b class="sc">0</b></span><span class="chip">الأفضل <b class="bs">0</b></span></div>
+    <div class="board-wrap">
+      <canvas width="420" height="420" role="img" aria-label="لوحة لعبة الثعبان"></canvas>
+      <div class="overlay"><p class="ovt">جاهز؟</p><button class="btn go" type="button">ابدأ اللعب</button></div>
+    </div>
+    <div class="dpad" aria-label="أزرار التحكم">
+      <button class="btn ghost u" type="button" data-d="0,-1" aria-label="أعلى">▲</button>
+      <button class="btn ghost l" type="button" data-d="-1,0" aria-label="يسار">◀</button>
+      <button class="btn ghost r" type="button" data-d="1,0" aria-label="يمين">▶</button>
+      <button class="btn ghost d" type="button" data-d="0,1" aria-label="أسفل">▼</button>
+    </div>
+    <p class="hint">الأسهم أو W A S D للتحريك. على الهاتف اسحب فوق اللوحة. مفتاح المسافة للإيقاف المؤقت.</p>`;
+  const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
+  const scEl = el.querySelector('.sc'), bsEl = el.querySelector('.bs');
+  const ov = el.querySelector('.overlay'), ovt = el.querySelector('.ovt'), go = el.querySelector('.go');
+  const N = 21, C = 20;
+  let snake, dir, queued, food, score, timer = null, state = 'idle';
+  let best = +store.get('snake-best') || 0;
+  bsEl.textContent = best;
+
+  function rr(x,y,w,h,r){ ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fill(); }
+  function draw(){
+    ctx.fillStyle = css('--board'); ctx.fillRect(0,0,420,420);
+    ctx.fillStyle = css('--line'); ctx.globalAlpha = .35;
+    for(let x=0;x<N;x++) for(let y=0;y<N;y++) if((x+y)%2===0) ctx.fillRect(x*C,y*C,C,C);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = css('--food'); ctx.beginPath();
+    ctx.arc(food.x*C+C/2, food.y*C+C/2, C*.38, 0, Math.PI*2); ctx.fill();
+    const body = css('--snake'), head = css('--ink');
+    snake.forEach((s,i)=>{ ctx.fillStyle = i===0 ? head : body; rr(s.x*C+1, s.y*C+1, C-2, C-2, 5); });
+  }
+  function placeFood(){
+    do { food = {x:rand(N), y:rand(N)}; } while(snake.some(s=>s.x===food.x && s.y===food.y));
+  }
+  function reset(){
+    snake = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+    dir = {x:1,y:0}; queued = dir; score = 0; scEl.textContent = 0;
+    placeFood(); draw();
+  }
+  const delay = () => Math.max(65, 130 - score*3);
+  function loop(){ clearInterval(timer); timer = setInterval(step, delay()); }
+  function over(){
+    clearInterval(timer); state = 'over';
+    if(score > best){ best = score; store.set('snake-best', best); bsEl.textContent = best; }
+    ovt.textContent = 'انتهت اللعبة. نتيجتك ' + score; go.textContent = 'العب مجدداً'; ov.hidden = false;
+  }
+  function step(){
+    dir = queued;
+    const h = {x:snake[0].x+dir.x, y:snake[0].y+dir.y};
+    if(h.x<0 || h.y<0 || h.x>=N || h.y>=N || snake.some(s=>s.x===h.x && s.y===h.y)) return over();
+    snake.unshift(h);
+    if(h.x===food.x && h.y===food.y){ score++; scEl.textContent = score; placeFood(); loop(); }
+    else snake.pop();
+    draw();
+  }
+  function start(){
+    if(state==='over') reset();
+    state = 'run'; ov.hidden = true; loop();
+  }
+  function pause(){
+    if(state!=='run') return;
+    clearInterval(timer); state = 'pause';
+    ovt.textContent = 'متوقف مؤقتاً'; go.textContent = 'تابع'; ov.hidden = false;
+  }
+  function turn(dx,dy){ if(dx===-dir.x && dy===-dir.y) return; queued = {x:dx,y:dy}; }
+
+  const keys = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
+  function onKey(e){
+    if(inField(e)) return;
+    const k = e.key.length===1 ? e.key.toLowerCase() : e.key;
+    if(k===' ' && !(e.target.closest && e.target.closest('button'))){
+      if(state==='run'){ pause(); e.preventDefault(); }
+      else if(state==='pause'){ start(); e.preventDefault(); }
+      return;
+    }
+    const m = keys[k];
+    if(m && state==='run'){ e.preventDefault(); turn(m[0], m[1]); }
+  }
+  window.addEventListener('keydown', onKey);
+  go.addEventListener('click', start);
+  el.querySelectorAll('.dpad .btn').forEach(b=>b.addEventListener('click', ()=>{
+    const [dx,dy] = b.dataset.d.split(',').map(Number);
+    if(state==='idle' || state==='pause') start();
+    if(state==='run') turn(dx,dy);
+  }));
+  let t0 = null;
+  cv.addEventListener('touchstart', e=>{ const t=e.changedTouches[0]; t0={x:t.clientX,y:t.clientY}; }, {passive:true});
+  cv.addEventListener('touchend', e=>{
+    if(!t0) return;
+    const t = e.changedTouches[0], dx = t.clientX-t0.x, dy = t.clientY-t0.y; t0 = null;
+    if(Math.max(Math.abs(dx),Math.abs(dy)) < 24 || state!=='run') return;
+    if(Math.abs(dx) > Math.abs(dy)) turn(dx>0?1:-1, 0); else turn(0, dy>0?1:-1);
+  });
+  reset();
+  return ()=>{ clearInterval(timer); window.removeEventListener('keydown', onKey); };
+}
+
+/* ---------- ذاكرة الحروف ---------- */
+function mountMemory(el){
+  const LET = ['أ','ب','ت','ج','ح','د','ر','س'];
+  el.innerHTML = `
+    <div class="stats"><span class="chip">الحركات <b class="mv">0</b></span><span class="chip">الأزواج <b class="pr">0/8</b></span><span class="chip">الأفضل <b class="bs">-</b></span></div>
+    <div class="mem"></div>
+    <p class="msg" role="status"></p>
+    <div class="actions"><button class="btn ghost rs" type="button">ورق جديد</button></div>`;
+  const grid = el.querySelector('.mem'), mv = el.querySelector('.mv'), pr = el.querySelector('.pr');
+  const bsEl = el.querySelector('.bs'), msg = el.querySelector('.msg');
+  let first = null, lock = false, moves = 0, pairs = 0, tm = null;
+  let best = +store.get('memory-best') || 0;
+  if(best) bsEl.textContent = best;
+
+  function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=rand(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+  function down(c){ c.classList.remove('up'); c.textContent = ''; c.setAttribute('aria-label','بطاقة مقلوبة'); }
+  function up(c){ c.classList.add('up'); c.textContent = c.dataset.v; c.setAttribute('aria-label', 'الحرف ' + c.dataset.v); }
+  function deal(){
+    clearTimeout(tm); first = null; lock = false; moves = 0; pairs = 0;
+    mv.textContent = 0; pr.textContent = '0/8'; msg.textContent = '';
+    grid.innerHTML = '';
+    shuffle([...LET, ...LET]).forEach(v=>{
+      const c = document.createElement('button');
+      c.type = 'button'; c.className = 'card'; c.dataset.v = v;
+      down(c); grid.appendChild(c);
+    });
+  }
+  grid.addEventListener('click', e=>{
+    const c = e.target.closest('.card');
+    if(!c || lock || c.classList.contains('up') || c.classList.contains('done')) return;
+    up(c);
+    if(!first){ first = c; return; }
+    moves++; mv.textContent = moves;
+    if(first.dataset.v === c.dataset.v){
+      first.classList.add('done'); c.classList.add('done'); first = null; pairs++;
+      pr.textContent = pairs + '/8';
+      if(pairs === 8){
+        msg.textContent = 'أحسنت! أنهيتها في ' + moves + ' حركة';
+        if(!best || moves < best){ best = moves; store.set('memory-best', best); bsEl.textContent = best; }
+      }
+    } else {
+      lock = true; const a = first; first = null;
+      tm = setTimeout(()=>{ down(a); down(c); lock = false; }, 800);
+    }
+  });
+  el.querySelector('.rs').addEventListener('click', deal);
+  deal();
+  return ()=>clearTimeout(tm);
+}
+
+/* ---------- إكس أو ---------- */
+function mountXO(el){
+  el.innerHTML = `
+    <div class="stats"><span class="chip">أنت <b class="w">0</b></span><span class="chip">تعادل <b class="t">0</b></span><span class="chip">الحاسوب <b class="l">0</b></span></div>
+    <div class="seg" role="group" aria-label="مستوى الصعوبة">
+      <button class="btn ghost lv on" type="button" data-h="0" aria-pressed="true">سهل</button>
+      <button class="btn ghost lv" type="button" data-h="1" aria-pressed="false">صعب</button>
+    </div>
+    <div class="xo"></div>
+    <p class="msg" role="status"></p>
+    <div class="actions"><button class="btn rs" type="button">جولة جديدة</button></div>
+    <p class="hint">أنت تلعب بـ X وتبدأ أولاً. في المستوى الصعب أفضل نتيجة ممكنة هي التعادل.</p>`;
+  const board = el.querySelector('.xo'), msg = el.querySelector('.msg');
+  const tally = {w:el.querySelector('.w'), t:el.querySelector('.t'), l:el.querySelector('.l')};
+  const L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  let b, over, busy, hard = false, tm = null;
+  const sc = {w:0, t:0, l:0};
+
+  function result(s){
+    for(const [a,c,d] of L) if(s[a] && s[a]===s[c] && s[a]===s[d]) return {w:s[a], line:[a,c,d]};
+    return s.every(Boolean) ? {w:'T', line:[]} : null;
+  }
+  function mm(s, turn){
+    const r = result(s);
+    if(r) return r.w==='O' ? 1 : r.w==='X' ? -1 : 0;
+    let best = turn==='O' ? -2 : 2;
+    for(let i=0;i<9;i++) if(!s[i]){
+      s[i] = turn; const v = mm(s, turn==='O' ? 'X' : 'O'); s[i] = null;
+      best = turn==='O' ? Math.max(best, v) : Math.min(best, v);
+    }
+    return best;
+  }
+  function aiPick(){
+    const e = []; b.forEach((v,i)=>{ if(!v) e.push(i); });
+    if(!hard) return e[rand(e.length)];
+    let bestS = -2, pool = [];
+    for(const i of e){
+      b[i] = 'O'; const s = mm(b, 'X'); b[i] = null;
+      if(s > bestS){ bestS = s; pool = [i]; } else if(s === bestS) pool.push(i);
+    }
+    return pool[rand(pool.length)];
+  }
+  function render(line){
+    board.innerHTML = '';
+    b.forEach((v,i)=>{
+      const c = document.createElement('button');
+      c.type = 'button'; c.textContent = v || '';
+      c.className = (v ? v.toLowerCase() : '') + (line && line.includes(i) ? ' win' : '');
+      c.disabled = over || !!v;
+      c.setAttribute('aria-label', 'خانة ' + (i+1) + (v ? ' ' + v : ' فارغة'));
+      c.addEventListener('click', ()=>play(i));
+      board.appendChild(c);
+    });
+  }
+  function check(){
+    const r = result(b);
+    if(!r) return false;
+    over = true;
+    if(r.w==='X'){ sc.w++; msg.textContent = 'فزت! أحسنت'; }
+    else if(r.w==='O'){ sc.l++; msg.textContent = 'فاز الحاسوب هذه المرة'; }
+    else { sc.t++; msg.textContent = 'تعادل'; }
+    tally.w.textContent = sc.w; tally.t.textContent = sc.t; tally.l.textContent = sc.l;
+    render(r.line);
+    return true;
+  }
+  function play(i){
+    if(over || busy || b[i]) return;
+    b[i] = 'X';
+    if(check()) return;
+    busy = true; msg.textContent = 'الحاسوب يفكر...'; render();
+    tm = setTimeout(()=>{
+      b[aiPick()] = 'O'; busy = false;
+      if(!check()){ msg.textContent = 'دورك'; render(); }
+    }, 350);
+  }
+  function newRound(){
+    clearTimeout(tm); b = Array(9).fill(null); over = false; busy = false;
+    msg.textContent = 'دورك'; render();
+  }
+  el.querySelectorAll('.lv').forEach(btn=>btn.addEventListener('click', ()=>{
+    hard = btn.dataset.h === '1';
+    el.querySelectorAll('.lv').forEach(x=>{ const on = x===btn; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    newRound();
+  }));
+  el.querySelector('.rs').addEventListener('click', newRound);
+  newRound();
+  return ()=>clearTimeout(tm);
+}
+
+/* ---------- دمج الأرقام ---------- */
+function mountMerge(el){
+  el.innerHTML = `
+    <div class="stats"><span class="chip">النقاط <b class="sc">0</b></span><span class="chip">الأفضل <b class="bs">0</b></span></div>
+    <div class="m2" role="group" aria-label="لوحة دمج الأرقام"></div>
+    <p class="msg" role="status"></p>
+    <div class="actions"><button class="btn ghost rs" type="button">لعبة جديدة</button></div>
+    <div class="dpad" aria-label="أزرار التحكم">
+      <button class="btn ghost u" type="button" data-d="0,-1" aria-label="أعلى">▲</button>
+      <button class="btn ghost l" type="button" data-d="-1,0" aria-label="يسار">◀</button>
+      <button class="btn ghost r" type="button" data-d="1,0" aria-label="يمين">▶</button>
+      <button class="btn ghost d" type="button" data-d="0,1" aria-label="أسفل">▼</button>
+    </div>
+    <p class="hint">الأسهم للتحريك أو اسحب على اللوحة. ادمج الأرقام المتساوية حتى تصل إلى 2048.</p>`;
+  const bd = el.querySelector('.m2'), scEl = el.querySelector('.sc'), bsEl = el.querySelector('.bs'), msg = el.querySelector('.msg');
+  let g, score, over, won, best = +store.get('merge-best') || 0;
+  bsEl.textContent = best;
+
+  function add(){
+    const e = []; g.forEach((v,i)=>{ if(!v) e.push(i); });
+    if(e.length) g[e[rand(e.length)]] = Math.random() < .9 ? 2 : 4;
+  }
+  function render(){
+    bd.innerHTML = g.map(v=>{
+      const l = v ? Math.log2(v) : 0;
+      return `<div class="t${v ? '' : ' e'}${v >= 1000 ? ' sm' : ''}${l >= 7 ? ' hi' : ''}" style="--l:${l}">${v || ''}</div>`;
+    }).join('');
+    scEl.textContent = score;
+  }
+  function slide(arr){
+    const a = arr.filter(Boolean), out = []; let gain = 0;
+    for(let i=0;i<a.length;i++){
+      if(a[i]===a[i+1]){ out.push(a[i]*2); gain += a[i]*2; i++; } else out.push(a[i]);
+    }
+    while(out.length < 4) out.push(0);
+    return {out, gain};
+  }
+  function canMove(){
+    if(g.includes(0)) return true;
+    for(let r=0;r<4;r++) for(let c=0;c<4;c++){
+      const v = g[r*4+c];
+      if(c<3 && v===g[r*4+c+1]) return true;
+      if(r<3 && v===g[(r+1)*4+c]) return true;
+    }
+    return false;
+  }
+  function move(d){ /* 0 يسار، 1 يمين، 2 أعلى، 3 أسفل */
+    if(over) return;
+    const ng = g.slice(); let moved = false, gain = 0;
+    for(let k=0;k<4;k++){
+      const idx = [0,1,2,3].map(j => d<2 ? k*4+j : j*4+k);
+      if(d===1 || d===3) idx.reverse();
+      const res = slide(idx.map(i=>g[i]));
+      idx.forEach((i,j)=>{ if(ng[i]!==res.out[j]) moved = true; ng[i] = res.out[j]; });
+      gain += res.gain;
+    }
+    if(!moved) return;
+    g = ng; score += gain;
+    if(score > best){ best = score; store.set('merge-best', best); bsEl.textContent = best; }
+    add(); render();
+    if(!won && g.includes(2048)){ won = true; msg.textContent = 'وصلت إلى 2048! يمكنك المتابعة.'; }
+    if(!canMove()){ over = true; msg.textContent = 'انتهت الحركات. نتيجتك ' + score; }
+  }
+  function fresh(){
+    g = Array(16).fill(0); score = 0; over = false; won = false; msg.textContent = '';
+    add(); add(); render();
+  }
+  const km = {ArrowLeft:0,ArrowRight:1,ArrowUp:2,ArrowDown:3,a:0,d:1,w:2,s:3};
+  function onKey(e){
+    if(inField(e)) return;
+    const k = e.key.length===1 ? e.key.toLowerCase() : e.key;
+    if(k in km){ e.preventDefault(); move(km[k]); }
+  }
+  window.addEventListener('keydown', onKey);
+  el.querySelector('.rs').addEventListener('click', fresh);
+  el.querySelectorAll('.dpad .btn').forEach(b=>b.addEventListener('click', ()=>{
+    const [dx,dy] = b.dataset.d.split(',').map(Number);
+    move(dx<0 ? 0 : dx>0 ? 1 : dy<0 ? 2 : 3);
+  }));
+  let t0 = null;
+  bd.addEventListener('touchstart', e=>{ const t=e.changedTouches[0]; t0={x:t.clientX,y:t.clientY}; }, {passive:true});
+  bd.addEventListener('touchend', e=>{
+    if(!t0) return;
+    const t = e.changedTouches[0], dx = t.clientX-t0.x, dy = t.clientY-t0.y; t0 = null;
+    if(Math.max(Math.abs(dx),Math.abs(dy)) < 24) return;
+    if(Math.abs(dx) > Math.abs(dy)) move(dx>0 ? 1 : 0); else move(dy>0 ? 3 : 2);
+  });
+  fresh();
+  return ()=>window.removeEventListener('keydown', onKey);
+}
+
+/* ---------- الطائر القافز ---------- */
+function mountFlap(el){
+  el.innerHTML = `
+    <div class="stats"><span class="chip">النقاط <b class="sc">0</b></span><span class="chip">الأفضل <b class="bs">0</b></span></div>
+    <div class="board-wrap" style="max-width:340px">
+      <canvas width="320" height="480" role="img" aria-label="لوحة لعبة الطائر القافز"></canvas>
+      <div class="overlay"><p class="ovt">المس اللوحة للقفز وتجنب الأعمدة</p><button class="btn go" type="button">ابدأ اللعب</button></div>
+    </div>
+    <p class="hint">المس اللوحة أو اضغط المسافة للقفز.</p>`;
+  const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
+  const scEl = el.querySelector('.sc'), bsEl = el.querySelector('.bs');
+  const ov = el.querySelector('.overlay'), ovt = el.querySelector('.ovt'), go = el.querySelector('.go');
+  const W = 320, H = 480, R = 12, BX = 90, G = 1500, JUMP = -430, SPEED = 130, GAP = 140, PW = 52, GROUND = 30;
+  let bird, pipes, score, state = 'idle', raf = 0, last = 0, since = 0;
+  let best = +store.get('flap-best') || 0;
+  bsEl.textContent = best;
+
+  function reset(){ bird = {y:H/2, v:0}; pipes = []; score = 0; since = 1.2; scEl.textContent = 0; draw(); }
+  function draw(){
+    ctx.fillStyle = css('--board'); ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = css('--teal');
+    pipes.forEach(p=>{
+      ctx.beginPath(); ctx.roundRect(p.x, -10, PW, p.gy+10, 6); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(p.x, p.gy+GAP, PW, H, 6); ctx.fill();
+    });
+    ctx.fillStyle = css('--line'); ctx.fillRect(0, H-GROUND, W, GROUND);
+    ctx.fillStyle = css('--food'); ctx.beginPath(); ctx.arc(BX, bird.y, R, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = css('--surface'); ctx.beginPath(); ctx.arc(BX+4, bird.y-3, 3.5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = css('--ink'); ctx.beginPath(); ctx.arc(BX+5, bird.y-3, 1.6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = css('--ink'); ctx.globalAlpha = .6;
+    ctx.font = '800 34px Cairo, Tahoma, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(score, W/2, 54); ctx.globalAlpha = 1;
+  }
+  function end(){
+    state = 'over'; cancelAnimationFrame(raf); draw();
+    if(score > best){ best = score; store.set('flap-best', best); bsEl.textContent = best; }
+    ovt.textContent = 'اصطدم الطائر. نتيجتك ' + score; go.textContent = 'العب مجدداً'; ov.hidden = false;
+  }
+  function update(dt){
+    bird.v += G*dt; bird.y += bird.v*dt;
+    if(bird.y - R < 0){ bird.y = R; bird.v = 0; }
+    since += dt;
+    if(since >= 1.55){ since = 0; pipes.push({x:W, gy:60 + rand(H - 120 - GAP - GROUND), passed:false}); }
+    pipes.forEach(p=>{ p.x -= SPEED*dt; });
+    pipes = pipes.filter(p=>p.x > -PW);
+    if(bird.y + R > H - GROUND) return end();
+    for(const p of pipes){
+      if(BX + R > p.x && BX - R < p.x + PW && (bird.y - R < p.gy || bird.y + R > p.gy + GAP)) return end();
+      if(!p.passed && p.x + PW < BX - R){ p.passed = true; score++; scEl.textContent = score; }
+    }
+  }
+  function frame(t){
+    const dt = Math.min(.033, (t - last)/1000); last = t;
+    update(dt);
+    if(state === 'run'){ draw(); raf = requestAnimationFrame(frame); }
+  }
+  function start(){
+    if(state === 'over') reset();
+    state = 'run'; ov.hidden = true; bird.v = JUMP;
+    last = performance.now(); raf = requestAnimationFrame(frame);
+  }
+  function flap(){ if(state === 'run') bird.v = JUMP; }
+  cv.addEventListener('pointerdown', e=>{ e.preventDefault(); flap(); });
+  function onKey(e){
+    if(inField(e)) return;
+    if((e.key === ' ' || e.key === 'ArrowUp') && state === 'run' && !(e.target.closest && e.target.closest('button'))){
+      e.preventDefault(); flap();
+    }
+  }
+  window.addEventListener('keydown', onKey);
+  go.addEventListener('click', start);
+  reset();
+  return ()=>{ cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); };
+}
+
+/* ---------- كسر الطوب ---------- */
+function mountBricks(el){
+  el.innerHTML = `
+    <div class="stats"><span class="chip">النقاط <b class="sc">0</b></span><span class="chip">المحاولات <b class="lv">3</b></span><span class="chip">الأفضل <b class="bs">0</b></span></div>
+    <div class="board-wrap" style="max-width:380px">
+      <canvas width="360" height="480" role="img" aria-label="لوحة لعبة كسر الطوب"></canvas>
+      <div class="overlay"><p class="ovt">حرّك المضرب واكسر كل الطوب</p><button class="btn go" type="button">ابدأ اللعب</button></div>
+    </div>
+    <p class="hint">حرّك إصبعك أو الفأرة فوق اللوحة، أو استخدم السهمين يمين ويسار.</p>`;
+  const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
+  const scEl = el.querySelector('.sc'), lvEl = el.querySelector('.lv'), bsEl = el.querySelector('.bs');
+  const ov = el.querySelector('.overlay'), ovt = el.querySelector('.ovt'), go = el.querySelector('.go');
+  const W = 360, H = 480, R = 7, PW = 72, PH = 10, PY = H - 34, BW = 38.5, BH = 16, GP = 4, OX = 12, OY = 56;
+  let px, ball, bricks, score, lives, left, state = 'idle', raf = 0, last = 0;
+  const keys = {};
+  let best = +store.get('bricks-best') || 0;
+  bsEl.textContent = best;
+
+  function place(){ ball = {x:px + PW/2, y:PY - R - 1, vx:0, vy:0}; }
+  function upd(){ scEl.textContent = score; lvEl.textContent = lives; }
+  function newGame(){
+    px = (W - PW)/2; score = 0; lives = 3; bricks = []; left = 40;
+    for(let r=0;r<5;r++) for(let c=0;c<8;c++) bricks.push({x:OX + c*(BW+GP), y:OY + r*(BH+GP), r, alive:true});
+    place(); upd(); draw();
+  }
+  function draw(){
+    ctx.fillStyle = css('--board'); ctx.fillRect(0,0,W,H);
+    const ca = css('--accent'), ct = css('--teal');
+    bricks.forEach(b=>{ if(!b.alive) return; ctx.fillStyle = b.r % 2 ? ct : ca; ctx.beginPath(); ctx.roundRect(b.x, b.y, BW, BH, 4); ctx.fill(); });
+    ctx.fillStyle = css('--ink'); ctx.beginPath(); ctx.roundRect(px, PY, PW, PH, 5); ctx.fill();
+    ctx.fillStyle = css('--food'); ctx.beginPath(); ctx.arc(ball.x, ball.y, R, 0, Math.PI*2); ctx.fill();
+  }
+  function finish(won){
+    state = won ? 'won' : 'over'; cancelAnimationFrame(raf); draw();
+    if(score > best){ best = score; store.set('bricks-best', best); bsEl.textContent = best; }
+    ovt.textContent = (won ? 'أحسنت! أنهيت كل الطوب. ' : 'انتهت المحاولات. ') + 'نتيجتك ' + score;
+    go.textContent = 'العب مجدداً'; ov.hidden = false;
+  }
+  function hitBrick(axis){
+    for(const b of bricks){
+      if(!b.alive) continue;
+      if(ball.x + R > b.x && ball.x - R < b.x + BW && ball.y + R > b.y && ball.y - R < b.y + BH){
+        b.alive = false; score += 10; left--; upd();
+        if(axis === 'x') ball.vx = -ball.vx; else ball.vy = -ball.vy;
+        const sp = Math.hypot(ball.vx, ball.vy);
+        if(sp < 430){ ball.vx *= 1.015; ball.vy *= 1.015; }
+        return;
+      }
+    }
+  }
+  function update(dt){
+    if(keys.ArrowLeft) px -= 380*dt;
+    if(keys.ArrowRight) px += 380*dt;
+    px = Math.max(0, Math.min(W - PW, px));
+    ball.x += ball.vx*dt;
+    if(ball.x < R){ ball.x = R; ball.vx = Math.abs(ball.vx); }
+    if(ball.x > W - R){ ball.x = W - R; ball.vx = -Math.abs(ball.vx); }
+    hitBrick('x');
+    ball.y += ball.vy*dt;
+    if(ball.y < R){ ball.y = R; ball.vy = Math.abs(ball.vy); }
+    hitBrick('y');
+    if(ball.vy > 0 && ball.y + R >= PY && ball.y + R <= PY + PH + 8 && ball.x >= px - R && ball.x <= px + PW + R){
+      const rel = (ball.x - (px + PW/2)) / (PW/2), sp = Math.hypot(ball.vx, ball.vy), a = rel * 1.05;
+      ball.vx = sp * Math.sin(a); ball.vy = -sp * Math.cos(a); ball.y = PY - R;
+    }
+    if(left === 0) return finish(true);
+    if(ball.y > H + R){
+      lives--; upd();
+      if(lives <= 0) return finish(false);
+      state = 'ready'; cancelAnimationFrame(raf); place(); draw();
+      ovt.textContent = 'خسرت محاولة. تبقّى ' + lives; go.textContent = 'تابع'; ov.hidden = false;
+    }
+  }
+  function frame(t){
+    const dt = Math.min(.033, (t - last)/1000); last = t;
+    update(dt);
+    if(state === 'run'){ draw(); raf = requestAnimationFrame(frame); }
+  }
+  function start(){
+    if(state === 'over' || state === 'won') newGame();
+    const a = Math.random()*.6 - .3;
+    ball.vx = 260*Math.sin(a); ball.vy = -260*Math.cos(a);
+    state = 'run'; ov.hidden = true; last = performance.now(); raf = requestAnimationFrame(frame);
+  }
+  cv.addEventListener('pointermove', e=>{
+    const r = cv.getBoundingClientRect();
+    px = Math.max(0, Math.min(W - PW, (e.clientX - r.left) * W / r.width - PW/2));
+    if(state !== 'run') draw();
+  });
+  function kd(e){
+    if(inField(e)) return;
+    if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ keys[e.key] = true; if(state === 'run') e.preventDefault(); }
+  }
+  function ku(e){ if(e.key === 'ArrowLeft' || e.key === 'ArrowRight') keys[e.key] = false; }
+  window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
+  go.addEventListener('click', start);
+  newGame();
+  return ()=>{ cancelAnimationFrame(raf); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); };
+}
+
+/* ---------- حقل الألغام ---------- */
+function mountMines(el){
+  const R = 9, CN = 9, M = 10;
+  el.innerHTML = `
+    <div class="stats"><span class="chip">الألغام <b class="mc">10</b></span><span class="chip">الوقت <b class="tm">0</b></span><span class="chip">الأفضل <b class="bs">-</b></span></div>
+    <div class="seg"><button class="btn ghost fm" type="button" aria-pressed="false">وضع العلم: متوقف</button></div>
+    <div class="mines" role="group" aria-label="حقل الألغام"></div>
+    <p class="msg" role="status"></p>
+    <div class="actions"><button class="btn rs" type="button">لعبة جديدة</button></div>
+    <p class="hint">اضغط لكشف خانة. لوضع علم على لغم محتمل فعّل وضع العلم، أو انقر بزر الفأرة الأيمن.</p>`;
+  const bd = el.querySelector('.mines'), mc = el.querySelector('.mc'), tmEl = el.querySelector('.tm');
+  const bsEl = el.querySelector('.bs'), msg = el.querySelector('.msg'), fm = el.querySelector('.fm');
+  let cells, started, over, openN, flags, secs, tmr = null, hit = -1, flagMode = false;
+  let best = +store.get('mines-best') || 0;
+  if(best) bsEl.textContent = best + ' ث';
+
+  function nb(i){
+    const r = Math.floor(i/CN), c = i%CN, out = [];
+    for(let dr=-1; dr<=1; dr++) for(let dc=-1; dc<=1; dc++){
+      if(!dr && !dc) continue;
+      const rr = r+dr, cc = c+dc;
+      if(rr>=0 && rr<R && cc>=0 && cc<CN) out.push(rr*CN+cc);
+    }
+    return out;
+  }
+  function plant(safe){
+    let k = 0;
+    while(k < M){ const i = rand(R*CN); if(i===safe || cells[i].m) continue; cells[i].m = true; k++; }
+    cells.forEach((c,i)=>{ c.n = nb(i).filter(j=>cells[j].m).length; });
+  }
+  function reveal(i){
+    const stack = [i];
+    while(stack.length){
+      const j = stack.pop(), c = cells[j];
+      if(c.o || c.f) continue;
+      c.o = true; openN++;
+      if(c.n === 0 && !c.m) nb(j).forEach(x=>{ if(!cells[x].o) stack.push(x); });
+    }
+  }
+  function draw(){
+    const fi = [...bd.children].indexOf(document.activeElement);
+    bd.innerHTML = cells.map((c,i)=>{
+      let cls = '', txt = '';
+      if(c.o){ cls = 'r' + (c.n ? ' n' + c.n : ''); txt = c.n || ''; }
+      else if(over && c.m){ cls = i === hit ? 'bad' : ''; txt = '●'; }
+      else if(c.f){ cls = 'f'; txt = '⚑'; }
+      const lab = c.o ? (c.n ? 'مكشوفة ' + c.n : 'مكشوفة فارغة') : c.f ? 'علم' : 'مغلقة';
+      return `<button type="button" class="${cls}" data-i="${i}" aria-label="${lab}">${txt}</button>`;
+    }).join('');
+    mc.textContent = M - flags;
+    if(fi >= 0 && bd.children[fi]) bd.children[fi].focus();
+  }
+  function stopTimer(){ clearInterval(tmr); tmr = null; }
+  function fresh(){
+    cells = Array.from({length:R*CN}, ()=>({m:false, o:false, f:false, n:0}));
+    started = false; over = false; openN = 0; flags = 0; secs = 0; hit = -1;
+    stopTimer(); tmEl.textContent = 0; msg.textContent = ''; draw();
+  }
+  function toggleFlag(i){
+    const c = cells[i];
+    if(over || c.o) return;
+    c.f = !c.f; flags += c.f ? 1 : -1; draw();
+  }
+  function open(i){
+    if(over) return;
+    const c = cells[i];
+    if(c.f || c.o) return;
+    if(!started){
+      plant(i); started = true;
+      tmr = setInterval(()=>{ secs++; tmEl.textContent = secs; }, 1000);
+    }
+    if(c.m){
+      over = true; hit = i; stopTimer(); msg.textContent = 'انفجر لغم! حاول مجدداً'; draw(); return;
+    }
+    reveal(i);
+    if(openN === R*CN - M){
+      over = true; stopTimer();
+      msg.textContent = 'كسبت في ' + secs + ' ثانية';
+      if(!best || secs < best){ best = secs; store.set('mines-best', best); bsEl.textContent = best + ' ث'; }
+    }
+    draw();
+  }
+  bd.addEventListener('click', e=>{
+    const b = e.target.closest('button'); if(!b) return;
+    const i = +b.dataset.i;
+    if(flagMode) toggleFlag(i); else open(i);
+  });
+  bd.addEventListener('contextmenu', e=>{
+    const b = e.target.closest('button'); if(!b) return;
+    e.preventDefault(); toggleFlag(+b.dataset.i);
+  });
+  fm.addEventListener('click', ()=>{
+    flagMode = !flagMode;
+    fm.classList.toggle('on', flagMode); fm.setAttribute('aria-pressed', flagMode);
+    fm.textContent = 'وضع العلم: ' + (flagMode ? 'مفعّل' : 'متوقف');
+  });
+  el.querySelector('.rs').addEventListener('click', fresh);
+  fresh();
+  return stopTimer;
+}
+
+/* ---------- صيد الأهداف ---------- */
+function mountAim(el){
+  el.innerHTML = `
+    <div class="stats"><span class="chip">الإصابات <b class="sc">0</b></span><span class="chip">الوقت <b class="tl">30</b></span><span class="chip">الأفضل <b class="bs">0</b></span></div>
+    <div class="arena">
+      <div class="overlay"><p class="ovt">لديك 30 ثانية. اضغط على الأهداف بأسرع ما يمكن.</p><button class="btn go" type="button">ابدأ</button></div>
+    </div>
+    <p class="hint">كل هدف يختفي بعد ثانية تقريباً. الدقة هي نسبة الضغطات التي أصابت هدفاً.</p>`;
+  const arena = el.querySelector('.arena'), ov = el.querySelector('.overlay'), ovt = el.querySelector('.ovt'), go = el.querySelector('.go');
+  const scEl = el.querySelector('.sc'), tl = el.querySelector('.tl'), bsEl = el.querySelector('.bs');
+  const DUR = 30;
+  let hits = 0, misses = 0, left = DUR, state = 'idle', tick = null, tgt = null, life = null;
+  let best = +store.get('aim-best') || 0;
+  bsEl.textContent = best;
+
+  function clearTarget(){ clearTimeout(life); if(tgt){ tgt.remove(); tgt = null; } }
+  function hit(){ if(state !== 'run') return; hits++; scEl.textContent = hits; spawn(); }
+  function spawn(){
+    clearTarget();
+    if(state !== 'run') return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tg'; b.setAttribute('aria-label', 'هدف');
+    b.style.left = rand(Math.max(1, arena.clientWidth - 56)) + 'px';
+    b.style.top = rand(Math.max(1, arena.clientHeight - 56)) + 'px';
+    b.addEventListener('pointerdown', e=>{ e.stopPropagation(); hit(); });
+    b.addEventListener('click', e=>{ if(e.detail === 0) hit(); });
+    arena.appendChild(b); tgt = b;
+    life = setTimeout(spawn, 1100);
+  }
+  function end(){
+    state = 'over'; clearInterval(tick); clearTarget();
+    const acc = hits + misses ? Math.round(hits / (hits + misses) * 100) : 0;
+    if(hits > best){ best = hits; store.set('aim-best', best); bsEl.textContent = best; }
+    ovt.textContent = 'أصبت ' + hits + ' هدفاً. الدقة ' + acc + '%';
+    go.textContent = 'العب مجدداً'; ov.hidden = false;
+  }
+  function start(){
+    hits = 0; misses = 0; left = DUR; scEl.textContent = 0; tl.textContent = DUR;
+    state = 'run'; ov.hidden = true; spawn();
+    tick = setInterval(()=>{ left--; tl.textContent = left; if(left <= 0) end(); }, 1000);
+  }
+  arena.addEventListener('pointerdown', e=>{ if(state === 'run' && e.target === arena) misses++; });
+  go.addEventListener('click', start);
+  return ()=>{ clearInterval(tick); clearTimeout(life); };
+}
+
+/* ---------- البوابة ---------- */
+const THUMB = {
+  snake:`<path class="t-snake" d="M18 52 H60 V28 H96" fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle class="t-food" cx="104" cy="52" r="6"/>`,
+  memory:`<rect class="t-card" x="18" y="14" width="40" height="44" rx="8" stroke-width="2"/><rect class="t-teal" x="64" y="14" width="40" height="44" rx="8"/><text class="t-ink" x="38" y="46" text-anchor="middle" font-size="28" font-weight="800" font-family="Cairo, Tahoma, sans-serif">أ</text>`,
+  xo:`<path class="t-line" d="M48 10 V62 M72 10 V62 M28 28 H92 M28 46 H92" stroke-width="3" stroke-linecap="round" fill="none"/><path class="t-x" d="M32 12 L44 24 M44 12 L32 24" stroke-width="4" stroke-linecap="round"/><circle class="t-o" cx="60" cy="37" r="7" fill="none" stroke-width="4"/>`,
+  merge:`<rect class="t-a1" x="20" y="9" width="38" height="25" rx="6"/><rect class="t-a2" x="62" y="9" width="38" height="25" rx="6"/><rect class="t-a3" x="20" y="38" width="38" height="25" rx="6"/><rect class="t-a4" x="62" y="38" width="38" height="25" rx="6"/>
+    <g font-family="Cairo, Tahoma, sans-serif" font-weight="800" font-size="15" text-anchor="middle"><text class="t-tx" x="39" y="27">2</text><text class="t-tx" x="81" y="27">4</text><text class="t-tw" x="39" y="56">8</text><text class="t-tw" x="81" y="56">16</text></g>`,
+  flap:`<rect class="t-teal" x="70" y="-4" width="16" height="26" rx="3"/><rect class="t-teal" x="70" y="48" width="16" height="28" rx="3"/><circle class="t-food" cx="36" cy="34" r="9"/><circle class="t-w" cx="39" cy="31" r="3"/><circle class="t-ink" cx="40" cy="31" r="1.4"/>`,
+  bricks:[0,1].map(r=>[0,1,2,3,4].map(c=>`<rect class="${r ? 't-teal' : 't-food'}" x="${12 + c*21}" y="${8 + r*11}" width="18" height="8" rx="2"/>`).join('')).join('') + `<circle class="t-ink" cx="64" cy="48" r="4"/><rect class="t-ink" x="46" y="62" width="30" height="5" rx="2"/>`,
+  mines:[0,1,2].map(r=>[0,1,2].map(c=>`<rect class="t-card" x="${32 + c*20}" y="${8 + r*20}" width="17" height="17" rx="4" stroke-width="1.5"/>`).join('')).join('') + `<circle class="t-food" cx="80.5" cy="56.5" r="4.5"/><text class="t-teal" x="60.5" y="36" text-anchor="middle" font-size="13" font-weight="800" font-family="Cairo, Tahoma, sans-serif">2</text>`,
+  aim:`<circle class="t-food" cx="60" cy="36" r="26"/><circle class="t-w" cx="60" cy="36" r="17"/><circle class="t-food" cx="60" cy="36" r="8"/>`
+};
+const GAMES = {
+  snake:  {title:'الثعبان',       cat:'أركيد', desc:'اجمع الطعام ليطول ثعبانك، وتجنب الجدران وجسمك.', mount:mountSnake},
+  merge:  {title:'دمج الأرقام',    cat:'ألغاز', desc:'اسحب البلاطات وادمج الأرقام المتساوية حتى تصل إلى 2048.', mount:mountMerge, isNew:true},
+  flap:   {title:'الطائر القافز',  cat:'أركيد', desc:'اقفز بين الأعمدة ولا تلمسها ولا تسقط على الأرض.', mount:mountFlap, isNew:true},
+  bricks: {title:'كسر الطوب',      cat:'أركيد', desc:'أعد الكرة بالمضرب واكسر كل الطوب قبل أن تنتهي محاولاتك.', mount:mountBricks, isNew:true},
+  mines:  {title:'حقل الألغام',    cat:'ألغاز', desc:'اكشف الخانات الآمنة واستنتج أماكن الألغام العشرة.', mount:mountMines, isNew:true},
+  memory: {title:'ذاكرة الحروف',   cat:'ذاكرة', desc:'اقلب بطاقتين في كل مرة وطابق الحروف بأقل عدد من الحركات.', mount:mountMemory},
+  xo:     {title:'إكس أو',         cat:'لوحي',  desc:'اصنع صفاً من ثلاث علامات قبل الحاسوب.', mount:mountXO},
+  aim:    {title:'صيد الأهداف',    cat:'مهارة', desc:'30 ثانية لإصابة أكبر عدد من الأهداف قبل أن تختفي.', mount:mountAim, isNew:true}
+};
+const CATS = ['الكل','أركيد','ألغاز','ذاكرة','لوحي','مهارة'];
+
+function tile(k){
+  const g = GAMES[k];
+  return `<a class="tile" href="#${k}"><div class="th"><svg viewBox="0 0 120 72" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect class="t-board" width="120" height="72"/>${THUMB[k]}</svg></div>
+    <div class="tm"><strong>${g.title}</strong><span class="cat">${g.cat}</span></div>${g.isNew ? '<span class="nw">جديد</span>' : ''}</a>`;
+}
+const norm = s => s.replace(/[ً-ٰٟ]/g,'').replace(/[أإآ]/g,'ا').toLowerCase().trim();
+
+const homeV = document.getElementById('view-home'), gameV = document.getElementById('view-game');
+const tilesEl = document.getElementById('tiles'), countEl = document.getElementById('count');
+const chipsEl = document.getElementById('chips'), qEl = document.getElementById('q'), body = document.getElementById('stage-body');
+let cat = 'الكل', q = '', current = null, cleanup = null;
+
+function renderHome(){
+  const list = Object.keys(GAMES).filter(k=>{
+    const g = GAMES[k];
+    return (cat === 'الكل' || g.cat === cat) && norm(g.title).includes(norm(q));
+  });
+  tilesEl.innerHTML = list.length ? list.map(tile).join('') : '<p class="none">لا توجد ألعاب مطابقة. جرّب كلمة أخرى.</p>';
+  countEl.textContent = list.length + ' ألعاب';
+}
+function renderChips(){
+  chipsEl.innerHTML = CATS.map(c=>`<button type="button" class="fchip" data-c="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
+}
+chipsEl.addEventListener('click', e=>{
+  const b = e.target.closest('.fchip'); if(!b) return;
+  cat = b.dataset.c; renderChips(); renderHome();
+});
+qEl.addEventListener('input', ()=>{ q = qEl.value; renderHome(); });
+
+function stopCurrent(){ if(cleanup){ cleanup(); cleanup = null; } body.innerHTML = ''; }
+function openHome(){
+  stopCurrent(); current = 'home';
+  gameV.hidden = true; homeV.hidden = false;
+  renderChips(); renderHome(); window.scrollTo(0,0);
+}
+function openGame(k){
+  stopCurrent(); current = k;
+  homeV.hidden = true; gameV.hidden = false;
+  document.getElementById('gtitle').textContent = GAMES[k].title;
+  document.getElementById('gdesc').textContent = GAMES[k].desc;
+  cleanup = GAMES[k].mount(body) || null;
+  document.getElementById('more').innerHTML = Object.keys(GAMES).filter(x=>x!==k).slice(0,4).map(tile).join('');
+  window.scrollTo(0,0);
+}
+function route(){
+  const k = location.hash.slice(1);
+  if(GAMES[k]){ if(k !== current) openGame(k); }
+  else if(k === '' || k === 'home'){ if(current !== 'home') openHome(); }
+  else if(!current) openHome();
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+
+</html>
