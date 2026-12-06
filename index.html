@@ -5,6 +5,7 @@
 <style>:root{color-scheme:light}[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
 <title>ركن اللعب</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="ركن اللعب: ألعاب مجانية بدون تحميل تلعبها على الهاتف والحاسوب. ثعبان وذاكرة وألغاز وفقاعات وبحث عن الكلمات وغيرها.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect x='1.5' y='1.5' width='31' height='31' rx='9' fill='%2313203A' stroke='%23FF8A4C' stroke-width='3'/%3E%3Ccircle cx='17' cy='9.5' r='3' fill='%23FF8A4C'/%3E%3Ccircle cx='17' cy='24.5' r='3' fill='%23FF8A4C'/%3E%3Ccircle cx='9.5' cy='17' r='3' fill='%23FF8A4C'/%3E%3Ccircle cx='24.5' cy='17' r='3' fill='%23FF8A4C'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -144,6 +145,20 @@ a{color:inherit}
 .arena{position:relative; max-width:420px; height:300px; margin-inline:auto; border-radius:12px; background:var(--board); border:1px solid var(--line); overflow:hidden; touch-action:manipulation}
 .tg{position:absolute; width:56px; height:56px; border-radius:50%; border:0; padding:0; cursor:pointer;
   background:radial-gradient(circle, var(--accent) 0 22%, var(--surface) 23% 48%, var(--accent) 49% 72%, var(--surface) 73%)}
+
+.tubes{display:flex; flex-wrap:wrap; gap:14px 10px; justify-content:center; direction:ltr; max-width:420px; margin-inline:auto; padding-top:12px}
+.tube{width:48px; height:152px; padding:4px; display:flex; flex-direction:column-reverse; gap:3px; border:3px solid var(--line); border-radius:8px 8px 24px 24px; background:var(--board); cursor:pointer; transition:transform .12s}
+.tube.sel{transform:translateY(-12px); border-color:var(--accent)}
+.tube.ok{border-color:var(--teal)}
+.tb-s{flex:1; min-height:0; border-radius:8px; display:grid; place-items:center; font-family:var(--font-display); font-weight:800; font-size:.85rem; color:rgba(0,0,0,.6)}
+
+.wsg{display:grid; grid-template-columns:repeat(8,1fr); gap:4px; max-width:360px; margin-inline:auto; direction:rtl; touch-action:none; user-select:none; -webkit-user-select:none}
+.ws-c{aspect-ratio:1; display:grid; place-items:center; border-radius:8px; background:var(--board); border:1px solid var(--line); font-family:var(--font-display); font-weight:800; font-size:clamp(1rem,5.5vw,1.4rem); line-height:1; cursor:pointer}
+.ws-c.f{background:var(--teal); color:var(--on-teal); border-color:var(--teal)}
+.ws-c.s{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
+.words{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:14px}
+.wd{border:1px solid var(--line); border-radius:999px; padding:2px 14px; background:var(--bg); font-weight:700}
+.wd.f{text-decoration:line-through; color:var(--muted); font-weight:500}
 
 .ad{margin:22px auto 0; max-width:728px; min-height:90px; border:1px dashed var(--line); border-radius:10px; display:grid; place-items:center; color:var(--muted); font-size:.85rem; text-align:center; padding:8px}
 .about{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; margin-top:26px}
@@ -907,8 +922,457 @@ function mountAim(el){
   return ()=>{ clearInterval(tick); clearTimeout(life); };
 }
 
+/* ---------- أدوات مشتركة للألعاب الجديدة ---------- */
+const PAL = ['#E4572E','#17A398','#3B6FE0','#F2B134','#9B5DE5','#E0457B','#7BC043'];
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=rand(i+1); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+/* ---------- فقاعات الألوان ---------- */
+function mountBubbles(el){
+  el.innerHTML = `
+    <div class="stats"><span class="chip">النقاط <b class="sc">0</b></span><span class="chip">الأفضل <b class="bs">0</b></span></div>
+    <div class="board-wrap" style="max-width:380px">
+      <canvas width="360" height="480" role="img" aria-label="لوحة لعبة فقاعات الألوان"></canvas>
+      <div class="overlay"><p class="ovt">صوّب وأطلق. اجمع ثلاث فقاعات أو أكثر من اللون نفسه</p><button class="btn go" type="button">ابدأ اللعب</button></div>
+    </div>
+    <p class="hint">حرّك الفأرة أو إصبعك للتصويب وانقر للإطلاق. على الكيبورد: السهمان والمسافة. لكل لون رمز صغير بداخله.</p>`;
+  const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
+  const scEl = el.querySelector('.sc'), bsEl = el.querySelector('.bs');
+  const ov = el.querySelector('.overlay'), ovt = el.querySelector('.ovt'), go = el.querySelector('.go');
+  const W = 360, H = 480, R = 18, DY = 31.2, TOP = 24, COLS = 9, MAXR = 11, SX = W/2, SY = 440, SPEED = 640, NC = 5;
+  let grid, par, score, misses, cur, nxt, shot, ang = -Math.PI/2, state = 'idle', raf = 0, last = 0;
+  let best = +store.get('bubbles-best') || 0;
+  bsEl.textContent = best;
+
+  const off = r => (r + par) % 2;
+  const px = (r,c) => 36 + c*36 + off(r)*18;
+  const py = r => TOP + r*DY;
+  const rowOf = r => Array.from({length:COLS}, (_,c)=> c < COLS - off(r) ? rand(NC) : null);
+  function ensure(r){ while(grid.length <= r) grid.push(Array(COLS).fill(null)); }
+  function nbrs(r,c){
+    const d = off(r) === 0 ? [-1,0] : [0,1], out = [[r,c-1],[r,c+1]];
+    [r-1,r+1].forEach(rr=>d.forEach(dc=>out.push([rr,c+dc])));
+    return out.filter(([rr,cc])=> rr>=0 && rr<grid.length && cc>=0 && cc<COLS-off(rr));
+  }
+  const present = col => grid.some(row=>row.includes(col));
+  function pick(){
+    const s = new Set(); grid.forEach(row=>row.forEach(v=>{ if(v!==null) s.add(v); }));
+    const a = [...s]; return a.length ? a[rand(a.length)] : rand(NC);
+  }
+  function touching(x,y){
+    const lim = (2*R-5)*(2*R-5);
+    for(let r=0;r<grid.length;r++) for(let c=0;c<COLS-off(r);c++){
+      if(grid[r][c]===null) continue;
+      const dx = px(r,c)-x, dy = py(r)-y;
+      if(dx*dx+dy*dy < lim) return true;
+    }
+    return false;
+  }
+  function snap(x,y){
+    ensure(MAXR+1);
+    let best = null, bd = 1e9;
+    for(let r=0;r<=MAXR+1;r++) for(let c=0;c<COLS-off(r);c++) if(grid[r][c]===null){
+      const dx = px(r,c)-x, dy = py(r)-y, d = dx*dx+dy*dy;
+      if(d < bd){ bd = d; best = [r,c]; }
+    }
+    return best;
+  }
+  function bub(x,y,ci){
+    ctx.fillStyle = PAL[ci]; ctx.beginPath(); ctx.arc(x,y,R-1,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(x-5,y-6,4,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 2.2; ctx.beginPath();
+    if(ci===1) ctx.arc(x,y+1,4,0,Math.PI*2);
+    else if(ci===2) ctx.rect(x-4,y-3,8,8);
+    else if(ci===3){ ctx.moveTo(x,y-4); ctx.lineTo(x+5,y+5); ctx.lineTo(x-5,y+5); ctx.closePath(); }
+    else if(ci===4){ ctx.moveTo(x-4,y-3); ctx.lineTo(x+4,y+5); ctx.moveTo(x+4,y-3); ctx.lineTo(x-4,y+5); }
+    ctx.stroke();
+  }
+  function draw(){
+    ctx.fillStyle = css('--board'); ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = css('--accent'); ctx.globalAlpha = .55; ctx.lineWidth = 2; ctx.setLineDash([6,6]);
+    const dl = TOP + (MAXR-.5)*DY; ctx.beginPath(); ctx.moveTo(0,dl); ctx.lineTo(W,dl); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+    for(let r=0;r<grid.length;r++) for(let c=0;c<COLS-off(r);c++) if(grid[r][c]!==null) bub(px(r,c), py(r), grid[r][c]);
+    if(shot) bub(shot.x, shot.y, shot.c);
+    ctx.fillStyle = css('--ink'); ctx.globalAlpha = .5;
+    for(let i=1;i<=9;i++){ ctx.beginPath(); ctx.arc(SX+Math.cos(ang)*i*16, SY+Math.sin(ang)*i*16, 2.2, 0, Math.PI*2); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    bub(SX,SY,cur);
+    ctx.save(); ctx.translate(40,452); ctx.scale(.7,.7); bub(0,0,nxt); ctx.restore();
+    ctx.fillStyle = css('--muted'); ctx.font = '600 13px Tajawal, Tahoma, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('التالي', 40, 420);
+  }
+  function end(won){
+    state = 'over'; cancelAnimationFrame(raf); shot = null; draw();
+    if(score > best){ best = score; store.set('bubbles-best', best); bsEl.textContent = best; }
+    ovt.textContent = (won ? 'أحسنت! أخليت اللوحة. ' : 'وصلت الفقاعات إلى الخط. ') + 'نتيجتك ' + score;
+    go.textContent = 'العب مجدداً'; ov.hidden = false;
+  }
+  function place(r,c,col){
+    grid[r][c] = col;
+    const seen = new Set([r+','+c]), st = [[r,c]];
+    while(st.length){
+      const [a,b] = st.pop();
+      nbrs(a,b).forEach(([x,y])=>{ const k = x+','+y; if(!seen.has(k) && grid[x][y]===col){ seen.add(k); st.push([x,y]); } });
+    }
+    let gained = 0;
+    if(seen.size >= 3){
+      seen.forEach(k=>{ const [a,b] = k.split(',').map(Number); grid[a][b] = null; });
+      gained = seen.size*10;
+      const keep = new Set(), st2 = [];
+      for(let c2=0;c2<COLS-off(0);c2++) if(grid[0][c2]!==null){ keep.add('0,'+c2); st2.push([0,c2]); }
+      while(st2.length){
+        const [a,b] = st2.pop();
+        nbrs(a,b).forEach(([x,y])=>{ const k = x+','+y; if(grid[x][y]!==null && !keep.has(k)){ keep.add(k); st2.push([x,y]); } });
+      }
+      grid.forEach((row,a)=>row.forEach((v,b)=>{ if(v!==null && !keep.has(a+','+b)){ row[b] = null; gained += 20; } }));
+    }
+    score += gained; scEl.textContent = score;
+    misses = gained ? 0 : misses + 1;
+    if(misses >= 6){ misses = 0; par = 1 - par; grid.unshift(rowOf(0)); }
+    if(!present(cur)) cur = pick();
+    if(!present(nxt)) nxt = pick();
+    if(grid.some((row,a)=> a >= MAXR && row.some(v=>v!==null))) return end(false);
+    if(grid.every(row=>row.every(v=>v===null))) return end(true);
+  }
+  function update(dt){
+    if(!shot) return;
+    shot.x += shot.vx*dt; shot.y += shot.vy*dt;
+    if(shot.x < R){ shot.x = R; shot.vx = -shot.vx; }
+    if(shot.x > W-R){ shot.x = W-R; shot.vx = -shot.vx; }
+    if(shot.y <= TOP || touching(shot.x, shot.y)){
+      const cell = snap(shot.x, shot.y), s = shot; shot = null;
+      place(cell[0], cell[1], s.c);
+    }
+  }
+  function frame(t){
+    const dt = Math.min(.033, (t - last)/1000); last = t;
+    update(dt);
+    if(state === 'run'){ draw(); raf = requestAnimationFrame(frame); }
+  }
+  function newGame(){
+    par = 0; grid = []; score = 0; misses = 0; shot = null; ang = -Math.PI/2;
+    for(let r=0;r<5;r++) grid.push(rowOf(r));
+    cur = pick(); nxt = pick(); scEl.textContent = 0; draw();
+  }
+  function start(){
+    if(state === 'over') newGame();
+    state = 'run'; ov.hidden = true; last = performance.now(); raf = requestAnimationFrame(frame);
+  }
+  function aim(e){
+    const rc = cv.getBoundingClientRect();
+    const x = (e.clientX - rc.left) * W / rc.width, y = (e.clientY - rc.top) * H / rc.height;
+    let a = Math.atan2(y - SY, x - SX);
+    if(a > 0) a = x < SX ? -Math.PI + .17 : -.17;
+    ang = Math.max(-Math.PI + .17, Math.min(-.17, a));
+  }
+  function fire(){
+    if(state !== 'run' || shot) return;
+    shot = {x:SX, y:SY, vx:Math.cos(ang)*SPEED, vy:Math.sin(ang)*SPEED, c:cur};
+    cur = nxt; nxt = pick();
+  }
+  cv.addEventListener('pointermove', e=>{ aim(e); if(state !== 'run') draw(); });
+  cv.addEventListener('pointerdown', e=>{ aim(e); fire(); });
+  function onKey(e){
+    if(inField(e) || state !== 'run') return;
+    if(e.key === 'ArrowLeft'){ ang = Math.max(-Math.PI + .17, ang - .06); e.preventDefault(); }
+    else if(e.key === 'ArrowRight'){ ang = Math.min(-.17, ang + .06); e.preventDefault(); }
+    else if(e.key === ' ' && !(e.target.closest && e.target.closest('button'))){ fire(); e.preventDefault(); }
+  }
+  window.addEventListener('keydown', onKey);
+  go.addEventListener('click', start);
+  newGame();
+  return ()=>{ cancelAnimationFrame(raf); window.removeEventListener('keydown', onKey); };
+}
+
+/* ---------- صندوق الكتل ---------- */
+function mountBlocks(el){
+  el.innerHTML = `
+    <div class="stats"><span class="chip">النقاط <b class="sc">0</b></span><span class="chip">الأفضل <b class="bs">0</b></span></div>
+    <div class="board-wrap" style="max-width:360px">
+      <canvas width="360" height="520" role="img" aria-label="لوحة لعبة صندوق الكتل"></canvas>
+      <div class="overlay" hidden><p class="ovt"></p><button class="btn go" type="button">العب مجدداً</button></div>
+    </div>
+    <p class="hint">اسحب القطعة من الأسفل وضعها على الشبكة. أكمل صفاً أو عموداً ليُمسح. تنتهي اللعبة حين لا تتسع أي قطعة.</p>`;
+  const cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
+  const scEl = el.querySelector('.sc'), bsEl = el.querySelector('.bs');
+  const ov = el.querySelector('.overlay'), ovt = el.querySelector('.ovt'), go = el.querySelector('.go');
+  const N = 8, CS = 40, BX = 20, BY = 10, TY = 350, SLOT = 120, LIFT = 70;
+  const SH = [
+    [[0,0]], [[0,0],[0,1]], [[0,0],[1,0]],
+    [[0,0],[0,1],[0,2]], [[0,0],[1,0],[2,0]],
+    [[0,0],[0,1],[0,2],[0,3]], [[0,0],[1,0],[2,0],[3,0]],
+    [[0,0],[0,1],[1,0],[1,1]],
+    [[0,0],[0,1],[1,0]], [[0,0],[0,1],[1,1]], [[0,0],[1,0],[1,1]], [[0,1],[1,0],[1,1]],
+    [[0,0],[0,1],[0,2],[1,0],[2,0]], [[0,0],[0,1],[0,2],[1,2],[2,2]],
+    [[0,0],[1,0],[2,0],[2,1],[2,2]], [[2,0],[2,1],[2,2],[1,2],[0,2]],
+    [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]],
+    [[0,0],[0,1],[0,2],[1,1]]
+  ];
+  let b, pcs, score, drag = null, over = false;
+  let best = +store.get('blocks-best') || 0;
+  bsEl.textContent = best;
+
+  const mk = () => ({cells:SH[rand(SH.length)], ci:rand(5)});
+  const dims = p => ({w:Math.max(...p.cells.map(x=>x[1])) + 1, h:Math.max(...p.cells.map(x=>x[0])) + 1});
+  function fits(p,r,c){
+    return p.cells.every(([dr,dc])=>{ const rr = r+dr, cc = c+dc; return rr>=0 && rr<N && cc>=0 && cc<N && b[rr][cc]===null; });
+  }
+  function anyFit(p){ for(let r=0;r<N;r++) for(let c=0;c<N;c++) if(fits(p,r,c)) return true; return false; }
+  function cell(x,y,s,ci,a){
+    ctx.globalAlpha = a === undefined ? 1 : a;
+    ctx.fillStyle = PAL[ci]; ctx.beginPath(); ctx.roundRect(x+1,y+1,s-2,s-2,Math.max(3,s*.18)); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath(); ctx.roundRect(x+3,y+3,s-6,(s-6)*.35,3); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  function target(){
+    const p = pcs[drag.i], d = dims(p);
+    const left = drag.x - d.w*CS/2, top = drag.y - LIFT - d.h*CS/2;
+    return {r:Math.round((top - BY)/CS), c:Math.round((left - BX)/CS), left, top};
+  }
+  function draw(){
+    ctx.fillStyle = css('--board'); ctx.fillRect(0,0,360,520);
+    for(let r=0;r<N;r++) for(let c=0;c<N;c++){
+      ctx.fillStyle = css('--surface'); ctx.beginPath(); ctx.roundRect(BX+c*CS+1, BY+r*CS+1, CS-2, CS-2, 6); ctx.fill();
+      if(b[r][c] !== null) cell(BX+c*CS, BY+r*CS, CS, b[r][c]);
+    }
+    if(drag){
+      const t = target(), p = pcs[drag.i];
+      if(fits(p,t.r,t.c)) p.cells.forEach(([dr,dc])=>cell(BX+(t.c+dc)*CS, BY+(t.r+dr)*CS, CS, p.ci, .4));
+    }
+    pcs.forEach((p,i)=>{
+      if(!p) return;
+      const d = dims(p), s = 24, cx = SLOT*i + SLOT/2, cy = TY + 80, a = drag && drag.i === i ? .25 : 1;
+      p.cells.forEach(([dr,dc])=>cell(cx - d.w*s/2 + dc*s, cy - d.h*s/2 + dr*s, s, p.ci, a));
+    });
+    if(drag){
+      const t = target(), p = pcs[drag.i];
+      p.cells.forEach(([dr,dc])=>cell(t.left + dc*CS, t.top + dr*CS, CS, p.ci, .95));
+    }
+  }
+  function finish(){
+    over = true; drag = null;
+    if(score > best){ best = score; store.set('blocks-best', best); bsEl.textContent = best; }
+    ovt.textContent = 'انتهت اللعبة. نتيجتك ' + score; ov.hidden = false;
+  }
+  function put(i,r,c){
+    const p = pcs[i];
+    p.cells.forEach(([dr,dc])=>{ b[r+dr][c+dc] = p.ci; });
+    score += p.cells.length;
+    const rows = [], cols = [];
+    for(let k=0;k<N;k++){
+      if(b[k].every(v=>v!==null)) rows.push(k);
+      if(b.every(row=>row[k]!==null)) cols.push(k);
+    }
+    rows.forEach(k=>{ for(let c=0;c<N;c++) b[k][c] = null; });
+    cols.forEach(k=>{ for(let r2=0;r2<N;r2++) b[r2][k] = null; });
+    const n = rows.length + cols.length; score += n*n*10;
+    pcs[i] = null;
+    if(pcs.every(x=>x===null)) pcs = [mk(), mk(), mk()];
+    scEl.textContent = score;
+    if(score > best){ best = score; store.set('blocks-best', best); bsEl.textContent = best; }
+    if(!pcs.some(x=>x && anyFit(x))) finish();
+  }
+  function fresh(){
+    b = Array.from({length:N}, ()=>Array(N).fill(null));
+    score = 0; over = false; drag = null; ov.hidden = true; scEl.textContent = 0;
+    pcs = [mk(), mk(), mk()]; draw();
+  }
+  function pos(e){
+    const rc = cv.getBoundingClientRect();
+    return {x:(e.clientX - rc.left) * 360 / rc.width, y:(e.clientY - rc.top) * 520 / rc.height};
+  }
+  cv.addEventListener('pointerdown', e=>{
+    if(over) return;
+    const q = pos(e);
+    if(q.y < TY - 10) return;
+    const i = Math.floor(q.x / SLOT);
+    if(i < 0 || i > 2 || !pcs[i]) return;
+    drag = {i, x:q.x, y:q.y};
+    try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+    draw();
+  });
+  cv.addEventListener('pointermove', e=>{ if(!drag) return; const q = pos(e); drag.x = q.x; drag.y = q.y; draw(); });
+  cv.addEventListener('pointerup', ()=>{
+    if(!drag) return;
+    const t = target(), i = drag.i; drag = null;
+    if(fits(pcs[i], t.r, t.c)) put(i, t.r, t.c);
+    draw();
+  });
+  cv.addEventListener('pointercancel', ()=>{ drag = null; draw(); });
+  go.addEventListener('click', fresh);
+  fresh();
+  return ()=>{};
+}
+
+/* ---------- فرز الألوان ---------- */
+function mountSort(el){
+  el.innerHTML = `
+    <div class="stats"><span class="chip">المستوى <b class="lv">1</b></span><span class="chip">الحركات <b class="mv">0</b></span></div>
+    <div class="tubes" role="group" aria-label="الأنابيب"></div>
+    <p class="msg" role="status"></p>
+    <div class="actions">
+      <button class="btn ghost un" type="button">تراجع</button>
+      <button class="btn ghost rs" type="button">إعادة المستوى</button>
+      <button class="btn nx" type="button" hidden>المستوى التالي</button>
+    </div>
+    <p class="hint">اضغط أنبوباً لاختياره ثم أنبوباً آخر لتصب فيه. يجب أن يتطابق اللون العلوي أو يكون الأنبوب فارغاً. على كل لون رقم صغير.</p>`;
+  const box = el.querySelector('.tubes'), msg = el.querySelector('.msg');
+  const lvEl = el.querySelector('.lv'), mvEl = el.querySelector('.mv'), nx = el.querySelector('.nx');
+  const CAP = 4;
+  let level = 1, tubes, start0, sel = -1, hist, moves;
+  const isDone = t => t.length === CAP && t.every(v=>v === t[0]);
+  function gen(){
+    const n = Math.min(7, 3 + level);
+    let t;
+    do {
+      const u = []; for(let i=0;i<n;i++) for(let k=0;k<CAP;k++) u.push(i);
+      shuffle(u); t = []; for(let i=0;i<n;i++) t.push(u.slice(i*CAP, (i+1)*CAP));
+    } while(t.some(a=>a.every(v=>v === a[0])));
+    t.push([], []);
+    return t;
+  }
+  function render(){
+    const fi = [...box.children].indexOf(document.activeElement);
+    box.innerHTML = tubes.map((t,i)=>
+      `<button type="button" class="tube${i === sel ? ' sel' : ''}${isDone(t) ? ' ok' : ''}" data-i="${i}" aria-label="أنبوب ${i+1}">` +
+      t.map(v=>`<span class="tb-s" style="background:${PAL[v]}">${v+1}</span>`).join('') + `</button>`).join('');
+    lvEl.textContent = level; mvEl.textContent = moves;
+    if(fi >= 0 && box.children[fi]) box.children[fi].focus();
+  }
+  function load(t){
+    tubes = t.map(a=>a.slice()); sel = -1; hist = []; moves = 0; msg.textContent = ''; nx.hidden = true; render();
+  }
+  function newLevel(){ start0 = gen(); load(start0); }
+  function move(a,b){
+    const A = tubes[a], B = tubes[b];
+    if(a === b || !A.length) return false;
+    const c = A[A.length-1];
+    if(B.length >= CAP || (B.length && B[B.length-1] !== c)) return false;
+    let n = 0;
+    while(A.length && A[A.length-1] === c && B.length < CAP){ B.push(A.pop()); n++; }
+    hist.push({a, b, n}); moves++;
+    return true;
+  }
+  box.addEventListener('click', e=>{
+    const t = e.target.closest('.tube');
+    if(!t || !nx.hidden) return;
+    const i = +t.dataset.i;
+    if(sel < 0){ if(tubes[i].length) sel = i; }
+    else if(sel === i) sel = -1;
+    else { move(sel, i); sel = -1; }
+    render();
+    if(tubes.every(x=>x.length === 0 || isDone(x))){ msg.textContent = 'أحسنت! أنهيت المستوى في ' + moves + ' حركة'; nx.hidden = false; }
+  });
+  el.querySelector('.un').addEventListener('click', ()=>{
+    const h = hist.pop(); if(!h || !nx.hidden) return;
+    for(let k=0;k<h.n;k++) tubes[h.a].push(tubes[h.b].pop());
+    moves--; sel = -1; render();
+  });
+  el.querySelector('.rs').addEventListener('click', ()=>load(start0));
+  nx.addEventListener('click', ()=>{ level++; newLevel(); });
+  newLevel();
+  return ()=>{};
+}
+
+/* ---------- بحث عن الكلمات ---------- */
+function mountWords(el){
+  el.innerHTML = `
+    <div class="stats"><span class="chip">وُجد <b class="fd">0</b>/<b class="tt">0</b></span></div>
+    <div class="wsg" role="group" aria-label="شبكة الحروف"></div>
+    <div class="words"></div>
+    <p class="msg" role="status"></p>
+    <div class="actions"><button class="btn rs" type="button">لعبة جديدة</button></div>
+    <p class="hint">اضغط على أول حرف في الكلمة واسحب حتى آخر حرف ثم ارفع إصبعك. الكلمات أفقية (تُقرأ من اليمين إلى اليسار) أو عمودية.</p>`;
+  const POOL = ['قمر','شمس','بحر','نجم','وردة','كتاب','قلم','بيت','سمك','تفاح','موز','طير','جمل','أسد','نمر','فيل','حصان','ماء','زهرة','نهر','جبل','باب','ورق','علم','حلوى','ولد','بنت'];
+  const FILL = [...'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'];
+  const N = 8;
+  const gridEl = el.querySelector('.wsg'), wordsEl = el.querySelector('.words'), msg = el.querySelector('.msg');
+  const fdEl = el.querySelector('.fd'), ttEl = el.querySelector('.tt');
+  let g, words, found, sel = null, foundCells;
+
+  function build(){
+    let placed;
+    do {
+      g = Array.from({length:N}, ()=>Array(N).fill(''));
+      placed = [];
+      for(const w of shuffle(POOL.slice()).slice(0,6)){
+        if(placed.length >= 5) break;
+        const L = [...w];
+        for(let t=0;t<60;t++){
+          const h = Math.random() < .5;
+          const r = rand(h ? N : N - L.length + 1), c = rand(h ? N - L.length + 1 : N);
+          if(L.every((ch,k)=>{ const v = g[h ? r : r+k][h ? c+k : c]; return !v || v === ch; })){
+            L.forEach((ch,k)=>{ g[h ? r : r+k][h ? c+k : c] = ch; });
+            placed.push(w); break;
+          }
+        }
+      }
+    } while(placed.length < 4);
+    for(let r=0;r<N;r++) for(let c=0;c<N;c++) if(!g[r][c]) g[r][c] = FILL[rand(FILL.length)];
+    words = placed; found = new Set(); foundCells = new Set(); msg.textContent = '';
+    gridEl.innerHTML = g.map((row,r)=>row.map((ch,c)=>`<div class="ws-c" data-r="${r}" data-c="${c}">${ch}</div>`).join('')).join('');
+    ttEl.textContent = words.length;
+    paintWords();
+  }
+  function paintWords(){
+    wordsEl.innerHTML = words.map(w=>`<span class="wd${found.has(w) ? ' f' : ''}">${w}</span>`).join('');
+    fdEl.textContent = found.size;
+  }
+  function lineCells(s){
+    const dr = Math.sign(s.r1 - s.r0), dc = Math.sign(s.c1 - s.c0);
+    const n = Math.max(Math.abs(s.r1 - s.r0), Math.abs(s.c1 - s.c0));
+    return Array.from({length:n+1}, (_,k)=>[s.r0 + dr*k, s.c0 + dc*k]);
+  }
+  function paintSel(){
+    gridEl.querySelectorAll('.ws-c.s').forEach(x=>x.classList.remove('s'));
+    if(!sel) return;
+    lineCells(sel).forEach(([r,c])=>{ gridEl.children[r*N + c].classList.add('s'); });
+  }
+  function cellAt(e){
+    const t = document.elementFromPoint(e.clientX, e.clientY);
+    const c = t && t.closest ? t.closest('.ws-c') : null;
+    return c && gridEl.contains(c) ? c : null;
+  }
+  gridEl.addEventListener('pointerdown', e=>{
+    const c = cellAt(e); if(!c) return;
+    const r = +c.dataset.r, cc = +c.dataset.c;
+    sel = {r0:r, c0:cc, r1:r, c1:cc};
+    try{ gridEl.setPointerCapture(e.pointerId); }catch(err){}
+    paintSel();
+  });
+  gridEl.addEventListener('pointermove', e=>{
+    if(!sel) return;
+    const c = cellAt(e); if(!c) return;
+    const r = +c.dataset.r, cc = +c.dataset.c;
+    if(Math.abs(r - sel.r0) > Math.abs(cc - sel.c0)){ sel.r1 = r; sel.c1 = sel.c0; }
+    else { sel.r1 = sel.r0; sel.c1 = cc; }
+    paintSel();
+  });
+  function finishSel(){
+    if(!sel) return;
+    const cells = lineCells(sel), s = cells.map(([r,c])=>g[r][c]).join(''), rs = [...s].reverse().join('');
+    const w = words.find(x=>!found.has(x) && (x === s || x === rs));
+    if(w){
+      found.add(w);
+      cells.forEach(([r,c])=>gridEl.children[r*N + c].classList.add('f'));
+      paintWords();
+      if(found.size === words.length) msg.textContent = 'أحسنت! وجدت كل الكلمات';
+    }
+    sel = null; paintSel();
+  }
+  gridEl.addEventListener('pointerup', finishSel);
+  gridEl.addEventListener('pointercancel', ()=>{ sel = null; paintSel(); });
+  el.querySelector('.rs').addEventListener('click', build);
+  build();
+  return ()=>{};
+}
+
 /* ---------- البوابة ---------- */
 const THUMB = {
+  bubbles:`${[[30,18,0],[54,18,1],[78,18,1],[102,18,2],[42,38,3],[66,38,1],[90,38,0]].map(([x,y,c])=>`<circle cx="${x}" cy="${y}" r="11" fill="${PAL[c]}"/>`).join('')}<circle cx="60" cy="62" r="8" fill="${PAL[4]}"/>`,
+  blocks:['AAB.C','ABBCC','.DDC.'].map((row,r)=>[...row].map((ch,c)=>`<rect x="${21+c*16}" y="${10+r*17}" width="14" height="14" rx="3" ${ch === '.' ? 'class="t-card" stroke-width="1"' : `fill="${PAL['ABCD'.indexOf(ch)]}"`}/>`).join('')).join(''),
+  sort:[[0,0,1],[2,1,1],[2,0,2],[]].map((t,i)=>`<rect class="t-card" x="${22+i*24}" y="8" width="18" height="58" rx="6" stroke-width="2"/>` + t.map((ci,k)=>`<rect x="${24+i*24}" y="${52-k*13}" width="14" height="12" rx="3" fill="${PAL[ci]}"/>`).join('')).join(''),
+  words:[['ر','م','ق'],['ل','ب','س'],['م','ج','ن']].map((row,r)=>row.map((ch,c)=>`<rect class="${r === 0 ? 't-teal' : 't-card'}" x="${32+c*20}" y="${9+r*20}" width="18" height="18" rx="4"${r === 0 ? '' : ' stroke-width="1"'}/><text class="${r === 0 ? 't-ot' : 't-ink'}" x="${41+c*20}" y="${23+r*20}" text-anchor="middle" font-size="13" font-weight="800" font-family="Cairo, Tahoma, sans-serif">${ch}</text>`).join('')).join(''),
   snake:`<path class="t-snake" d="M18 52 H60 V28 H96" fill="none" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><circle class="t-food" cx="104" cy="52" r="6"/>`,
   memory:`<rect class="t-card" x="18" y="14" width="40" height="44" rx="8" stroke-width="2"/><rect class="t-teal" x="64" y="14" width="40" height="44" rx="8"/><text class="t-ink" x="38" y="46" text-anchor="middle" font-size="28" font-weight="800" font-family="Cairo, Tahoma, sans-serif">أ</text>`,
   xo:`<path class="t-line" d="M48 10 V62 M72 10 V62 M28 28 H92 M28 46 H92" stroke-width="3" stroke-linecap="round" fill="none"/><path class="t-x" d="M32 12 L44 24 M44 12 L32 24" stroke-width="4" stroke-linecap="round"/><circle class="t-o" cx="60" cy="37" r="7" fill="none" stroke-width="4"/>`,
@@ -920,14 +1384,18 @@ const THUMB = {
   aim:`<circle class="t-food" cx="60" cy="36" r="26"/><circle class="t-w" cx="60" cy="36" r="17"/><circle class="t-food" cx="60" cy="36" r="8"/>`
 };
 const GAMES = {
+  bubbles:{title:'فقاعات الألوان', cat:'أركيد', desc:'صوّب وأطلق الفقاعات. اجمع ثلاثاً أو أكثر من اللون نفسه لتنفجر.', mount:mountBubbles, isNew:true},
+  blocks: {title:'صندوق الكتل',    cat:'ألغاز', desc:'ضع القطع في الشبكة وأكمل الصفوف والأعمدة لتمسحها.', mount:mountBlocks, isNew:true},
+  sort:   {title:'فرز الألوان',    cat:'ألغاز', desc:'صبّ الألوان بين الأنابيب حتى يمتلئ كل أنبوب بلون واحد.', mount:mountSort, isNew:true},
+  words:  {title:'بحث عن الكلمات', cat:'ألغاز', desc:'اعثر على الكلمات العربية المخفية في شبكة الحروف.', mount:mountWords, isNew:true},
   snake:  {title:'الثعبان',       cat:'أركيد', desc:'اجمع الطعام ليطول ثعبانك، وتجنب الجدران وجسمك.', mount:mountSnake},
-  merge:  {title:'دمج الأرقام',    cat:'ألغاز', desc:'اسحب البلاطات وادمج الأرقام المتساوية حتى تصل إلى 2048.', mount:mountMerge, isNew:true},
-  flap:   {title:'الطائر القافز',  cat:'أركيد', desc:'اقفز بين الأعمدة ولا تلمسها ولا تسقط على الأرض.', mount:mountFlap, isNew:true},
-  bricks: {title:'كسر الطوب',      cat:'أركيد', desc:'أعد الكرة بالمضرب واكسر كل الطوب قبل أن تنتهي محاولاتك.', mount:mountBricks, isNew:true},
-  mines:  {title:'حقل الألغام',    cat:'ألغاز', desc:'اكشف الخانات الآمنة واستنتج أماكن الألغام العشرة.', mount:mountMines, isNew:true},
+  merge:  {title:'دمج الأرقام',    cat:'ألغاز', desc:'اسحب البلاطات وادمج الأرقام المتساوية حتى تصل إلى 2048.', mount:mountMerge},
+  flap:   {title:'الطائر القافز',  cat:'أركيد', desc:'اقفز بين الأعمدة ولا تلمسها ولا تسقط على الأرض.', mount:mountFlap},
+  bricks: {title:'كسر الطوب',      cat:'أركيد', desc:'أعد الكرة بالمضرب واكسر كل الطوب قبل أن تنتهي محاولاتك.', mount:mountBricks},
+  mines:  {title:'حقل الألغام',    cat:'ألغاز', desc:'اكشف الخانات الآمنة واستنتج أماكن الألغام العشرة.', mount:mountMines},
   memory: {title:'ذاكرة الحروف',   cat:'ذاكرة', desc:'اقلب بطاقتين في كل مرة وطابق الحروف بأقل عدد من الحركات.', mount:mountMemory},
   xo:     {title:'إكس أو',         cat:'لوحي',  desc:'اصنع صفاً من ثلاث علامات قبل الحاسوب.', mount:mountXO},
-  aim:    {title:'صيد الأهداف',    cat:'مهارة', desc:'30 ثانية لإصابة أكبر عدد من الأهداف قبل أن تختفي.', mount:mountAim, isNew:true}
+  aim:    {title:'صيد الأهداف',    cat:'مهارة', desc:'30 ثانية لإصابة أكبر عدد من الأهداف قبل أن تختفي.', mount:mountAim}
 };
 const CATS = ['الكل','أركيد','ألغاز','ذاكرة','لوحي','مهارة'];
 
